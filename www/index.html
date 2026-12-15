@@ -103,6 +103,17 @@
           </label>
         </div>
 
+        <div id="autolock-wrap" class="form-group hidden" style="margin-top: 10px;">
+          <label for="sel-auto-lock">Auto-Lock Timer</label>
+          <select id="sel-auto-lock">
+            <option value="0">Manual Only (Tap Lock Icon)</option>
+            <option value="60000">After 1 minute away</option>
+            <option value="300000">After 5 minutes away (Default)</option>
+            <option value="900000">After 15 minutes away</option>
+            <option value="1800000">After 30 minutes away</option>
+          </select>
+        </div>
+
         <button id="btn-pin-setup" class="btn btn-primary btn-full">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
           <span>Set 4-Digit PIN</span>
@@ -725,4 +736,4 @@
   <script src="js/pin.js"></script>
   <script src="js/app.js"></script>
 </body>
-              </html>
+  </html>
