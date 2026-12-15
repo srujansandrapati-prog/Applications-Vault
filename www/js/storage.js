@@ -3,7 +3,7 @@
   const DOCS_PREFIX = 'AppVault';
   const BACKUP_SUBFOLDER = 'AppVault_Backups';
   const EXPORT_SUBFOLDER = 'AppVault_Exports';
-  const WEB_DB_KEY = 'appvault_web_db_v3';
+  const WEB_DB_KEY = 'appvault_web_db_v4';
 
   const state = {
     mode: 'web', // 'media' | 'documents' | 'web'
@@ -41,9 +41,11 @@
 
   function defaultDb() {
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       lastUpdated: new Date().toISOString(),
-      applications: []
+      applications: [],
+      logins: [],
+      masterDocs: []
     };
   }
 
@@ -176,7 +178,7 @@
     try {
       const raw = await readText('vault_db.json');
       const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed.applications)) return defaultDb();
+      if (!parsed || typeof parsed !== 'object') return defaultDb();
       return parsed;
     } catch {
       const fresh = defaultDb();
@@ -186,7 +188,7 @@
   }
 
   async function saveDb(db) {
-    db.schemaVersion = 2;
+    db.schemaVersion = 3;
     db.lastUpdated = new Date().toISOString();
     const json = JSON.stringify(db, null, 2);
 
@@ -197,8 +199,10 @@
     await writeText('vault_db.json', json);
   }
 
-  async function saveDocument(folderSlug, storedName, fileObj) {
-    const relPath = `docs/${folderSlug}/${storedName}`;
+  // Save any document to a strict relative folder path (e.g. docs/apps/<slug>, docs/logins/<slug>, docs/my_docs)
+  async function saveDocumentAt(relDir, storedName, fileObj) {
+    const cleanDir = cleanRel(relDir).replace(/\/+$/, '');
+    const relPath = `${cleanDir}/${storedName}`;
     const mimeType = fileObj.type || guessMime(storedName);
     const base64 = await fileToBase64(fileObj);
 
@@ -216,6 +220,7 @@
   }
 
   async function deleteDocument(relPath) {
+    if (!relPath) return;
     if (state.mode === 'web') {
       delete state.webBlobs[relPath];
       return;
@@ -224,25 +229,25 @@
       const { Filesystem } = getPlugins();
       await Filesystem.deleteFile(buildFsParams(relPath));
     } catch {
-      // Ignore if file was already removed manually
+      // Ignore if already removed
     }
   }
 
-  async function deleteApplicationFolder(folderSlug) {
-    if (state.mode === 'web') return;
+  async function deleteFolder(relDir) {
+    if (!relDir || state.mode === 'web') return;
     try {
       const { Filesystem } = getPlugins();
       await Filesystem.rmdir({
-        ...buildFsParams(`docs/${folderSlug}`),
+        ...buildFsParams(relDir),
         recursive: true
       });
     } catch {
-      // Folder may not exist if no docs were attached
+      // Ignore if folder does not exist
     }
   }
 
   async function openDocument(doc) {
-    const mimeType = doc.mimeType || guessMime(doc.storedName);
+    const mimeType = doc.mimeType || guessMime(doc.storedName || doc.relativePath || '');
 
     if (state.mode === 'web') {
       const blobEntry = state.webBlobs[doc.relativePath];
@@ -271,7 +276,7 @@
     }
   }
 
-  async function shareDocument(doc, appTitle) {
+  async function shareDocument(doc, contextTitle) {
     if (state.mode === 'web') {
       throw new Error('Native Share works inside the installed Android APK.');
     }
@@ -279,15 +284,17 @@
     if (!Share) throw new Error('Share plugin is not available.');
 
     const uri = await getNativeUri(doc.relativePath);
+    const title = contextTitle ? `${contextTitle} - ${doc.label}` : doc.label;
     await Share.share({
-      title: `${appTitle} - ${doc.label}`,
+      title,
       files: [uri]
     });
   }
 
-  async function downloadDocument(doc, appTitle) {
-    const ext = (doc.storedName.split('.').pop() || 'pdf').toLowerCase();
-    const cleanName = `${sanitizeFileName(appTitle)}_${sanitizeFileName(doc.label)}.${ext}`;
+  async function downloadDocument(doc, contextTitle) {
+    const ext = ((doc.storedName || 'file.pdf').split('.').pop() || 'pdf').toLowerCase();
+    const prefix = contextTitle ? `${sanitizeFileName(contextTitle)}_` : '';
+    const cleanName = `${prefix}${sanitizeFileName(doc.label)}.${ext}`;
 
     if (state.mode === 'web') {
       const entry = state.webBlobs[doc.relativePath];
@@ -418,7 +425,7 @@
     let parsed;
     try {
       parsed = JSON.parse(dbText);
-      if (!Array.isArray(parsed.applications)) throw new Error('Bad schema');
+      if (!parsed || typeof parsed !== 'object') throw new Error('Bad schema');
     } catch {
       throw new Error('Invalid backup ZIP: vault_db.json is corrupted.');
     }
@@ -447,7 +454,8 @@
     }
 
     return {
-      restoredApps: parsed.applications.length,
+      restoredApps: Array.isArray(parsed.applications) ? parsed.applications.length : 0,
+      restoredLogins: Array.isArray(parsed.logins) ? parsed.logins.length : 0,
       restoredDocs,
       db: parsed
     };
@@ -482,9 +490,9 @@
     getState: () => ({ ...state }),
     loadDb,
     saveDb,
-    saveDocument,
+    saveDocumentAt,
     deleteDocument,
-    deleteApplicationFolder,
+    deleteFolder,
     openDocument,
     shareDocument,
     downloadDocument,
