@@ -386,8 +386,15 @@
       }
     });
 
+    // Pause auto-lock during native file picking, PDF viewing, or sharing
     document.addEventListener('click', (e) => {
-      if (e.target.closest('[data-attach-slot], [data-doc-replace], [data-doc-view], [data-doc-share], #btn-export-zip, #btn-restore-zip, #extra-doc-form button[type="submit"]')) {
+      if (e.target.closest('[data-doc-replace], [data-doc-view], [data-doc-share], #btn-export-zip, #btn-restore-zip, #doc-upload-form button[type="submit"]')) {
+        skipNextAutoLock = true;
+      }
+    }, true);
+
+    document.addEventListener('submit', (e) => {
+      if (e.target && e.target.id === 'doc-upload-form') {
         skipNextAutoLock = true;
       }
     }, true);
