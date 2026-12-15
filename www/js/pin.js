@@ -1,6 +1,7 @@
 (function () {
   const STORAGE_KEY = 'appvault_pin_lock_v1';
-  const AUTO_LOCK_MS = 30000;
+  const SESSION_KEY = 'appvault_pin_session_v1';
+  const DEFAULT_AUTO_LOCK_MS = 300000; // 5 minutes grace period when switching apps
   const MAX_ATTEMPTS = 5;
   const COOLDOWN_MS = 15000;
 
@@ -9,7 +10,7 @@
   let firstEntry = '';
   let failedAttempts = 0;
   let lockedUntil = 0;
-  let backgroundedAt = 0;
+  let lastTouchSavedAt = 0;
   let skipNextAutoLock = false;
   let bioHardwareAvailable = false;
   let isBiometricPromptOpen = false;
@@ -26,16 +27,26 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return parsed && parsed.hash && parsed.salt ? parsed : null;
+      if (!parsed || !parsed.hash || !parsed.salt) return null;
+      if (typeof parsed.autoLockMs !== 'number' || Number.isNaN(parsed.autoLockMs)) {
+        parsed.autoLockMs = DEFAULT_AUTO_LOCK_MS;
+      }
+      return parsed;
     } catch {
       return null;
     }
   }
 
-  function saveConfig(salt, hash, bioEnabled = false) {
+  function saveConfig(salt, hash, bioEnabled = false, autoLockMs = DEFAULT_AUTO_LOCK_MS) {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ salt, hash, bioEnabled: Boolean(bioEnabled), updatedAt: Date.now() })
+      JSON.stringify({
+        salt,
+        hash,
+        bioEnabled: Boolean(bioEnabled),
+        autoLockMs: Number(autoLockMs),
+        updatedAt: Date.now()
+      })
     );
   }
 
@@ -47,6 +58,19 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
   }
 
+  function setAutoLockMs(ms) {
+    const cfg = loadConfig();
+    if (!cfg) return;
+    cfg.autoLockMs = Number(ms);
+    cfg.updatedAt = Date.now();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  }
+
+  function getAutoLockMs() {
+    const cfg = loadConfig();
+    return cfg ? cfg.autoLockMs : DEFAULT_AUTO_LOCK_MS;
+  }
+
   function isBioEnabled() {
     const cfg = loadConfig();
     return Boolean(cfg && cfg.bioEnabled);
@@ -54,10 +78,66 @@
 
   function clearConfig() {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(SESSION_KEY);
   }
 
   function hasPin() {
     return Boolean(loadConfig());
+  }
+
+  // Persisted unlock session survives Android killing & reloading the background WebView
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return { unlocked: false, lastActiveAt: 0 };
+      const parsed = JSON.parse(raw);
+      return {
+        unlocked: Boolean(parsed && parsed.unlocked),
+        lastActiveAt: Number(parsed && parsed.lastActiveAt) || 0
+      };
+    } catch {
+      return { unlocked: false, lastActiveAt: 0 };
+    }
+  }
+
+  function markSessionUnlocked() {
+    const now = Date.now();
+    lastTouchSavedAt = now;
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ unlocked: true, lastActiveAt: now }));
+  }
+
+  function markSessionLocked() {
+    lastTouchSavedAt = 0;
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ unlocked: false, lastActiveAt: 0 }));
+  }
+
+  function touchSessionIfUnlocked(force = false) {
+    if (!hasPin() || isOverlayOpen()) return;
+    const now = Date.now();
+    if (!force && now - lastTouchSavedAt < 5000) return;
+    const session = loadSession();
+    if (session.unlocked) {
+      lastTouchSavedAt = now;
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ unlocked: true, lastActiveAt: now }));
+    }
+  }
+
+  function shouldRequireUnlockNow() {
+    if (!hasPin()) return false;
+    const session = loadSession();
+    if (!session.unlocked) return true;
+
+    const timeoutMs = getAutoLockMs();
+    if (timeoutMs === 0) return false; // Manual Only mode: stays unlocked until user taps Lock
+
+    if (!session.lastActiveAt) return true;
+    return Date.now() - session.lastActiveAt >= timeoutMs;
+  }
+
+  function formatAutoLockLabel(ms) {
+    if (ms === 0) return 'Manual lock only';
+    const mins = Math.round(ms / 60000);
+    return `Auto-locks after ${mins} min away`;
   }
 
   function generateSalt() {
@@ -134,6 +214,7 @@
     if (verified && isOverlayOpen() && mode === 'unlock') {
       failedAttempts = 0;
       lockedUntil = 0;
+      markSessionUnlocked();
       closeOverlay();
     }
   }
@@ -159,6 +240,7 @@
   function updateControls() {
     const enabled = hasPin();
     const bioOn = enabled && isBioEnabled() && bioHardwareAvailable;
+    const timeoutMs = getAutoLockMs();
 
     const lockBtn = $('btn-lock-now');
     const statusText = $('pin-status-text');
@@ -168,15 +250,16 @@
     const bioWrap = $('bio-toggle-wrap');
     const bioChk = $('chk-bio-unlock');
     const bioOverlayBtn = $('btn-pin-bio');
+    const autoLockWrap = $('autolock-wrap');
+    const autoLockSel = $('sel-auto-lock');
 
     if (lockBtn) lockBtn.classList.toggle('hidden', !enabled);
     if (statusText) {
       if (!enabled) {
         statusText.textContent = 'Disabled • Anyone with your phone can open AppVault.';
-      } else if (bioOn) {
-        statusText.textContent = 'PIN + Fingerprint active • Auto-locks after 30s.';
       } else {
-        statusText.textContent = '4-Digit PIN active • Auto-locks after 30s.';
+        const prefix = bioOn ? 'PIN + Fingerprint active' : '4-Digit PIN active';
+        statusText.textContent = `${prefix} • ${formatAutoLockLabel(timeoutMs)}.`;
       }
     }
 
@@ -189,6 +272,9 @@
     if (bioOverlayBtn) {
       bioOverlayBtn.classList.toggle('hidden', !(mode === 'unlock' && bioOn));
     }
+
+    if (autoLockWrap) autoLockWrap.classList.toggle('hidden', !enabled);
+    if (autoLockSel) autoLockSel.value = String(timeoutMs);
   }
 
   function openOverlay(newMode, { autoPromptBio = false } = {}) {
@@ -267,6 +353,7 @@
       lockedUntil = 0;
 
       if (mode === 'unlock') {
+        markSessionUnlocked();
         closeOverlay();
       } else if (mode === 'change-verify') {
         openOverlay('setup-1');
@@ -292,9 +379,11 @@
         return;
       }
       const keepBio = isBioEnabled();
+      const keepTimeout = getAutoLockMs();
       const salt = generateSalt();
       const hash = await hashPin(pin, salt);
-      saveConfig(salt, hash, keepBio);
+      saveConfig(salt, hash, keepBio, keepTimeout);
+      markSessionUnlocked();
       updateControls();
       closeOverlay();
       toastFn('4-digit PIN lock saved');
@@ -327,6 +416,7 @@
 
   function lockNow() {
     if (!hasPin()) return;
+    markSessionLocked();
     openOverlay('unlock', { autoPromptBio: false });
   }
 
@@ -386,33 +476,53 @@
       }
     });
 
+    $('sel-auto-lock')?.addEventListener('change', (e) => {
+      const ms = Number(e.target.value);
+      setAutoLockMs(ms);
+      touchSessionIfUnlocked(true);
+      updateControls();
+      toastFn(formatAutoLockLabel(ms));
+    });
+
+    // Keep session timestamp fresh while user is actively using the app
+    document.addEventListener('pointerdown', () => touchSessionIfUnlocked(false), true);
+
     // Pause auto-lock during native file picking, PDF viewing, or sharing
     document.addEventListener('click', (e) => {
-      if (e.target.closest('[data-doc-replace], [data-doc-view], [data-doc-share], #btn-export-zip, #btn-restore-zip, #doc-upload-form button[type="submit"]')) {
+      if (e.target.closest('[data-doc-replace], [data-doc-view], [data-doc-share], [data-mdoc-view], [data-mdoc-share], [data-mdoc-replace], #btn-export-zip, #btn-restore-zip')) {
         skipNextAutoLock = true;
+        touchSessionIfUnlocked(true);
       }
     }, true);
 
     document.addEventListener('submit', (e) => {
-      if (e.target && e.target.id === 'doc-upload-form') {
+      if (e.target && (e.target.id === 'doc-form' || e.target.id === 'mdoc-form')) {
         skipNextAutoLock = true;
+        touchSessionIfUnlocked(true);
       }
     }, true);
+
+    // Save exact leave time on hide/pagehide; check timeout on return
+    window.addEventListener('pagehide', () => {
+      touchSessionIfUnlocked(true);
+    });
 
     document.addEventListener('visibilitychange', () => {
       if (!hasPin() || isBiometricPromptOpen) return;
       if (document.visibilityState === 'hidden') {
-        backgroundedAt = Date.now();
+        touchSessionIfUnlocked(true);
       } else if (document.visibilityState === 'visible') {
         if (skipNextAutoLock) {
           skipNextAutoLock = false;
-          backgroundedAt = 0;
+          touchSessionIfUnlocked(true);
           return;
         }
-        if (backgroundedAt && Date.now() - backgroundedAt >= AUTO_LOCK_MS && !isOverlayOpen()) {
+        if (shouldRequireUnlockNow() && !isOverlayOpen()) {
+          markSessionLocked();
           openOverlay('unlock', { autoPromptBio: true });
+        } else {
+          touchSessionIfUnlocked(true);
         }
-        backgroundedAt = 0;
       }
     });
 
@@ -435,8 +545,12 @@
     if (typeof onToast === 'function') toastFn = onToast;
     bindEvents();
 
-    if (hasPin()) {
+    // Check persisted session so brief app switches or Android background reloads stay unlocked
+    if (shouldRequireUnlockNow()) {
+      markSessionLocked();
       openOverlay('unlock', { autoPromptBio: false });
+    } else if (hasPin()) {
+      touchSessionIfUnlocked(true);
     }
 
     updateControls();
