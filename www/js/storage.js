@@ -3,7 +3,7 @@
   const DOCS_PREFIX = 'AppVault';
   const BACKUP_SUBFOLDER = 'AppVault_Backups';
   const EXPORT_SUBFOLDER = 'AppVault_Exports';
-  const WEB_DB_KEY = 'appvault_web_db_v2';
+  const WEB_DB_KEY = 'appvault_web_db_v3';
 
   const state = {
     mode: 'web', // 'media' | 'documents' | 'web'
@@ -41,7 +41,7 @@
 
   function defaultDb() {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       lastUpdated: new Date().toISOString(),
       applications: []
     };
@@ -186,6 +186,7 @@
   }
 
   async function saveDb(db) {
+    db.schemaVersion = 2;
     db.lastUpdated = new Date().toISOString();
     const json = JSON.stringify(db, null, 2);
 
