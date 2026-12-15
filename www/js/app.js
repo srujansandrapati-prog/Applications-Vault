@@ -1,45 +1,83 @@
 (function () {
   const THEME_KEY = 'appvault_warm_mode_v1';
 
-  const FIXED_SLOTS = [
-    { slot: 'application_form', label: 'Application Form' },
-    { slot: 'fee_receipt', label: 'Fee Receipt' },
-    { slot: 'admit_card', label: 'Admit Card' },
-    { slot: 'scorecard', label: 'Scorecard' }
+  const CRED_PRESETS = [
+    { label: 'URN', isSecret: false },
+    { label: 'OTR ID', isSecret: false },
+    { label: 'Enrollment ID', isSecret: false },
+    { label: 'Registration No.', isSecret: false },
+    { label: 'Application No.', isSecret: false },
+    { label: 'Roll No.', isSecret: false },
+    { label: 'Username', isSecret: false },
+    { label: 'Password', isSecret: true },
+    { label: 'Security PIN', isSecret: true },
+    { label: 'Security Answer', isSecret: true },
+    { label: 'Registered Email', isSecret: false },
+    { label: 'Registered Mobile', isSecret: false },
+    { label: 'Exam Center', isSecret: false },
+    { label: '+ Custom', isSecret: false, custom: true }
+  ];
+
+  const DOC_PRESETS = [
+    'Application Form',
+    'Admit Card',
+    'Fee Receipt',
+    'Scorecard',
+    'Response Sheet',
+    'Resume / CV',
+    'Offer Letter',
+    'Certificate',
+    'ID Proof'
+  ];
+
+  const KNOWN_SSO_PROVIDERS = [
+    'DigiLocker',
+    'Google',
+    'Jan Parichay / MeriPehchaan',
+    'LinkedIn',
+    'GitHub',
+    'Microsoft'
   ];
 
   const STATUS_LABELS = {
     applied: 'Applied',
-    admit_card_out: 'Admit Card Out',
-    exam_done: 'Exam Done',
-    result_out: 'Result Out',
+    upcoming: 'Active / Upcoming',
+    completed: 'Completed',
+    outcome: 'Result / Outcome',
     archived: 'Archived'
   };
 
   const CATEGORY_LABELS = {
     exam: 'Exam',
     job: 'Job',
-    account: 'Account',
+    account: 'Portal / Account',
     other: 'Other'
   };
 
+  const ACCESS_METHOD_LABELS = {
+    direct: 'Direct Credentials',
+    sso: 'Third-Party / SSO',
+    otp: 'OTP / Passwordless'
+  };
+
   const ICONS = {
+    shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/></svg>',
     key: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M11 12l9-9"/><path d="M16 7l2 2"/><path d="M19 4l2 2"/></svg>',
     calendar: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
-    sliders: '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2"/></svg>',
     file: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/></svg>',
     note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-4-3H6a2 2 0 0 1-2-2V5z"/></svg>',
     copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg>',
     share: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>',
-    download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>'
+    download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    chevronRight: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>'
   };
 
-  let db = { schemaVersion: 1, lastUpdated: '', applications: [] };
+  let db = { schemaVersion: 2, lastUpdated: '', applications: [] };
   let activeFilter = 'all';
   let searchQuery = '';
   let currentAppId = null;
-  let pendingDocTarget = null;
+  let pendingDocTarget = null; // { appId, label, replaceDocId? }
   let revealedSecrets = new Set();
   let toastTimer = null;
 
@@ -66,6 +104,14 @@
       .slice(0, 34) || 'item';
   }
 
+  function fileSlug(str) {
+    return String(str || 'document')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 42) || 'document';
+  }
+
   function formatBytes(bytes) {
     if (!bytes) return '0 KB';
     if (bytes < 1024) return `${bytes} B`;
@@ -82,7 +128,7 @@
     return m ? `${parseInt(parts[2], 10)} ${m} ${parts[0]}` : isoDate;
   }
 
-  function getExamCountdown(isoDate) {
+  function getEventCountdown(isoDate) {
     if (!isoDate) return null;
     const parts = isoDate.split('-').map(Number);
     if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
@@ -91,7 +137,7 @@
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const diffDays = Math.round((target - today) / 86400000);
     if (diffDays < 0) return null;
-    if (diffDays === 0) return { label: 'Exam Today', cls: 'badge-countdown-today', days: 0 };
+    if (diffDays === 0) return { label: 'Today', cls: 'badge-countdown-today', days: 0 };
     if (diffDays <= 7) return { label: `${diffDays}d left`, cls: 'badge-countdown-soon', days: diffDays };
     return { label: `${diffDays}d left`, cls: 'badge-countdown', days: diffDays };
   }
@@ -108,6 +154,74 @@
     return db.applications.find((a) => a.id === currentAppId) || null;
   }
 
+  // Seamlessly migrate any v1 records to the v2 generic schema
+  function normalizeApp(raw) {
+    const app = { ...raw };
+
+    const statusMap = {
+      admit_card_out: 'upcoming',
+      exam_done: 'completed',
+      result_out: 'outcome'
+    };
+    if (statusMap[app.status]) app.status = statusMap[app.status];
+    if (!STATUS_LABELS[app.status]) app.status = 'applied';
+
+    if (!app.access || typeof app.access !== 'object') {
+      app.access = { method: 'direct', provider: '', linkedAccount: '' };
+    }
+
+    if (!Array.isArray(app.credentials)) {
+      const old = app.credentials || {};
+      const migrated = [];
+      if (old.username) migrated.push({ id: uid('c'), label: 'Username / Reg ID', value: old.username, isSecret: false });
+      if (old.password) migrated.push({ id: uid('c'), label: 'Password', value: old.password, isSecret: true });
+      if (old.registeredEmail) migrated.push({ id: uid('c'), label: 'Registered Email', value: old.registeredEmail, isSecret: false });
+      if (old.registeredPhone) migrated.push({ id: uid('c'), label: 'Registered Mobile', value: old.registeredPhone, isSecret: false });
+      if (Array.isArray(app.customFields)) {
+        app.customFields.forEach((cf) => {
+          if (cf.label || cf.value) {
+            migrated.push({
+              id: cf.id || uid('c'),
+              label: cf.label || 'Field',
+              value: cf.value || '',
+              isSecret: Boolean(cf.isSecret)
+            });
+          }
+        });
+      }
+      app.credentials = migrated;
+      delete app.customFields;
+    }
+
+    const d = app.dates || {};
+    if (d.applied !== undefined || d.exam !== undefined || d.result !== undefined) {
+      app.dates = {
+        submitted: d.submitted || d.applied || '',
+        nextEventLabel: d.nextEventLabel || (d.exam ? 'Exam Date' : d.result ? 'Result Date' : ''),
+        nextEventDate: d.nextEventDate || d.exam || d.result || ''
+      };
+    } else {
+      app.dates = {
+        submitted: d.submitted || '',
+        nextEventLabel: d.nextEventLabel || '',
+        nextEventDate: d.nextEventDate || ''
+      };
+    }
+
+    app.documents = Array.isArray(app.documents) ? app.documents : [];
+    return app;
+  }
+
+  function normalizeDb(loaded) {
+    return {
+      schemaVersion: 2,
+      lastUpdated: loaded?.lastUpdated || new Date().toISOString(),
+      applications: Array.isArray(loaded?.applications)
+        ? loaded.applications.map(normalizeApp)
+        : []
+    };
+  }
+
   // --- Warm Paper Eye-Care Mode ---
   function initTheme() {
     const isWarm = localStorage.getItem(THEME_KEY) === '1';
@@ -121,13 +235,42 @@
     localStorage.setItem(THEME_KEY, enabled ? '1' : '0');
   }
 
+  // --- Preset Chip Builders ---
+  function renderPresetChips() {
+    const modalChips = $('cred-preset-chips');
+    const quickChips = $('qc-preset-chips');
+    const docChips = $('doc-preset-chips');
+
+    const credHtml = CRED_PRESETS.map((p, idx) => `
+      <button type="button" class="chip ${p.isSecret ? 'chip-secret' : ''}" data-cred-preset="${idx}">
+        ${esc(p.label)}
+      </button>
+    `).join('');
+
+    if (modalChips) modalChips.innerHTML = credHtml;
+    if (quickChips) {
+      quickChips.innerHTML = CRED_PRESETS.filter((p) => !p.custom)
+        .map((p) => `
+          <button type="button" class="chip ${p.isSecret ? 'chip-secret' : ''}" data-qc-label="${esc(p.label)}" data-qc-secret="${p.isSecret ? '1' : '0'}">
+            ${esc(p.label)}
+          </button>
+        `)
+        .join('');
+    }
+    if (docChips) {
+      docChips.innerHTML = DOC_PRESETS.map((lbl) => `
+        <button type="button" class="chip" data-doc-preset="${esc(lbl)}">${esc(lbl)}</button>
+      `).join('');
+    }
+  }
+
   // --- Stats & Filter Counts ---
   function updateStatsAndCounts() {
     const apps = db.applications || [];
     const totalDocs = apps.reduce((sum, a) => sum + (a.documents?.length || 0), 0);
     const upcomingCount = apps.filter((a) => {
-      if (a.status === 'exam_done' || a.status === 'result_out' || a.status === 'archived') return false;
-      return Boolean(getExamCountdown(a.dates?.exam));
+      if (a.status === 'completed' || a.status === 'outcome' || a.status === 'archived') return false;
+      return Boolean(getEventCountdown(a.dates?.nextEventDate));
     }).length;
 
     $('stat-apps').textContent = String(apps.length);
@@ -137,9 +280,9 @@
     const counts = {
       all: apps.length,
       applied: 0,
-      admit_card_out: 0,
-      exam_done: 0,
-      result_out: 0,
+      upcoming: 0,
+      completed: 0,
+      outcome: 0,
       archived: 0
     };
     apps.forEach((a) => {
@@ -168,7 +311,7 @@
     $('side-drawer').setAttribute('aria-hidden', 'true');
   }
 
-  // --- Home View ---
+  // --- Home View (Minimalist Name-Only Cards) ---
   function renderHome() {
     const listEl = $('apps-list');
     const emptyEl = $('empty-state');
@@ -180,17 +323,20 @@
       .filter((app) => activeFilter === 'all' || app.status === activeFilter)
       .filter((app) => {
         if (!q) return true;
-        const fieldsText = (app.customFields || [])
-          .map((f) => `${f.label} ${f.value}`)
+        const credsText = (app.credentials || [])
+          .map((c) => `${c.label} ${c.isSecret ? '' : c.value}`)
           .join(' ');
+        const docsText = (app.documents || []).map((d) => d.label).join(' ');
         const haystack = [
           app.title,
           app.category,
           app.status,
-          app.credentials?.username,
-          app.credentials?.registeredEmail,
+          app.access?.provider,
+          app.access?.linkedAccount,
+          app.dates?.nextEventLabel,
           app.notes,
-          fieldsText
+          credsText,
+          docsText
         ]
           .join(' ')
           .toLowerCase();
@@ -202,59 +348,22 @@
       listEl.innerHTML = '';
       emptyEl.classList.remove('hidden');
       const isFiltering = Boolean(q || activeFilter !== 'all');
-      $('empty-title').textContent = isFiltering ? 'No matching applications' : 'Your vault is ready';
+      $('empty-title').textContent = isFiltering ? 'No matching records' : 'Your vault is ready';
       $('empty-desc').textContent = isFiltering
-        ? 'Try clearing your search or switching back to the All filter.'
-        : 'Store your exam and job applications, login credentials, custom fields, and documents strictly offline on your device.';
+        ? 'Try clearing your search or switching back to All.'
+        : 'Store exams, jobs, portals, sign-in methods, custom credentials, and documents strictly offline.';
       $('btn-empty-new').classList.toggle('hidden', isFiltering);
       return;
     }
 
     emptyEl.classList.add('hidden');
     listEl.innerHTML = filtered
-      .map((app) => {
-        const docs = app.documents || [];
-        const username = app.credentials?.username || '';
-        const showCountdown = app.status !== 'exam_done' && app.status !== 'result_out' && app.status !== 'archived';
-        const countdown = showCountdown ? getExamCountdown(app.dates?.exam) : null;
-
-        const filledSlotCount = FIXED_SLOTS.filter((s) => docs.some((d) => d.slot === s.slot)).length;
-        const dotsHtml = FIXED_SLOTS.map((s) => {
-          const isFilled = docs.some((d) => d.slot === s.slot);
-          return `<span class="slot-dot ${isFilled ? 'filled' : ''}" title="${esc(s.label)}"></span>`;
-        }).join('');
-
-        return `
-          <article class="app-card" data-open-app="${esc(app.id)}">
-            <div class="app-card-top">
-              <h3 class="app-card-title">${esc(app.title)}</h3>
-              <div class="badges">
-                <span class="badge badge-cat">${esc(CATEGORY_LABELS[app.category] || 'Other')}</span>
-                <span class="badge badge-${esc(app.status)}">${esc(STATUS_LABELS[app.status] || app.status)}</span>
-                ${countdown ? `<span class="badge ${countdown.cls}">${esc(countdown.label)}</span>` : ''}
-              </div>
-            </div>
-
-            ${username ? `
-              <div class="app-card-id-row">
-                <span class="card-id-text">ID: <strong>${esc(username)}</strong></span>
-                <button type="button" class="btn btn-outline btn-xs" data-card-copy="${esc(username)}">
-                  ${ICONS.copy}
-                  <span>Copy ID</span>
-                </button>
-              </div>
-            ` : ''}
-
-            <div class="app-card-footer">
-              <span class="slot-progress">
-                <span class="slot-dots">${dotsHtml}</span>
-                <span>${filledSlotCount}/4 core docs${docs.length > filledSlotCount ? ` +${docs.length - filledSlotCount}` : ''}</span>
-              </span>
-              <span>${app.dates?.exam ? `Exam: ${esc(formatDateShort(app.dates.exam))}` : `Applied: ${esc(formatDateShort(app.dates?.applied))}`}</span>
-            </div>
-          </article>
-        `;
-      })
+      .map((app) => `
+        <article class="app-card" data-open-app="${esc(app.id)}">
+          <h3 class="app-card-title">${esc(app.title)}</h3>
+          <span class="card-chevron" aria-hidden="true">${ICONS.chevronRight}</span>
+        </article>
+      `)
       .join('');
   }
 
@@ -279,7 +388,7 @@
     }
   }
 
-  function renderKvRow({ label, value, secretKey = null, isUrl = false }) {
+  function renderKvRow({ label, value, secretKey = null, isUrl = false, delId = null }) {
     if (!value) return '';
     const isHidden = secretKey && !revealedSecrets.has(secretKey);
     const displayVal = isHidden ? '••••••••••' : esc(value);
@@ -295,48 +404,7 @@
         <div class="kv-actions">
           ${secretKey ? `<button type="button" class="btn btn-outline btn-sm" data-toggle-secret="${esc(secretKey)}">${isHidden ? 'Show' : 'Hide'}</button>` : ''}
           <button type="button" class="btn btn-outline btn-sm" data-copy="${esc(value)}">${ICONS.copy}<span>Copy</span></button>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderDocSlotHtml(slotMeta, existingDoc) {
-    if (!existingDoc) {
-      return `
-        <div class="doc-slot">
-          <div class="doc-slot-top">
-            <div class="doc-slot-title-wrap">
-              <span class="doc-badge-icon">${ICONS.file}</span>
-              <div>
-                <div class="doc-title">${esc(slotMeta.label)}</div>
-                <div class="doc-meta">Not attached yet</div>
-              </div>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" data-attach-slot="${esc(slotMeta.slot)}" data-attach-label="${esc(slotMeta.label)}">
-              + Attach
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    return `
-      <div class="doc-slot filled">
-        <div class="doc-slot-top">
-          <div class="doc-slot-title-wrap">
-            <span class="doc-badge-icon">${ICONS.file}</span>
-            <div>
-              <div class="doc-title">${esc(existingDoc.label)}</div>
-              <div class="doc-meta">${esc(existingDoc.storedName)} • ${formatBytes(existingDoc.sizeBytes)}</div>
-            </div>
-          </div>
-        </div>
-        <div class="doc-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-doc-view="${esc(existingDoc.id)}">${ICONS.eye}<span>View</span></button>
-          <button type="button" class="btn btn-outline btn-sm" data-doc-share="${esc(existingDoc.id)}">${ICONS.share}<span>Share</span></button>
-          <button type="button" class="btn btn-outline btn-sm" data-doc-download="${esc(existingDoc.id)}">${ICONS.download}<span>Download</span></button>
-          <button type="button" class="btn btn-outline btn-sm" data-doc-replace="${esc(existingDoc.id)}">Replace</button>
-          <button type="button" class="btn btn-danger-outline btn-sm" data-doc-delete="${esc(existingDoc.id)}">Remove</button>
+          ${delId ? `<button type="button" class="btn btn-danger-outline btn-sm" data-del-cred="${esc(delId)}">Remove</button>` : ''}
         </div>
       </div>
     `;
@@ -349,59 +417,62 @@
       return;
     }
 
-    const creds = app.credentials || {};
+    const access = app.access || { method: 'direct', provider: '', linkedAccount: '' };
+    const creds = app.credentials || [];
     const dates = app.dates || {};
-    const customFields = app.customFields || [];
     const docs = app.documents || [];
-    const showCountdown = app.status !== 'exam_done' && app.status !== 'result_out' && app.status !== 'archived';
-    const countdown = showCountdown ? getExamCountdown(dates.exam) : null;
 
-    const fixedHtml = FIXED_SLOTS.map((slotMeta) => {
-      const found = docs.find((d) => d.slot === slotMeta.slot);
-      return renderDocSlotHtml(slotMeta, found);
-    }).join('');
-
-    const extraDocs = docs.filter((d) => d.slot === 'extra');
-    const extraHtml = extraDocs.length
-      ? extraDocs.map((d) => renderDocSlotHtml({ slot: 'extra', label: d.label }, d)).join('')
-      : '<p class="hint-text" style="margin:6px 0 0;">No extra documents attached.</p>';
-
-    const credRows = [
-      renderKvRow({ label: 'Portal URL', value: app.portalUrl, isUrl: true }),
-      renderKvRow({ label: 'Username / Reg ID', value: creds.username }),
-      renderKvRow({ label: 'Password', value: creds.password, secretKey: 'main_pass' }),
-      renderKvRow({ label: 'Registered Email', value: creds.registeredEmail }),
-      renderKvRow({ label: 'Registered Phone', value: creds.registeredPhone })
-    ]
-      .filter(Boolean)
-      .join('');
-
-    const customRows = customFields.length
-      ? customFields
-          .map((cf) => `
-            <div class="kv-row">
-              <div class="kv-info">
-                <div class="kv-label">${esc(cf.label)}</div>
-                <div class="kv-value">${cf.isSecret && !revealedSecrets.has(cf.id) ? '••••••••••' : esc(cf.value)}</div>
-              </div>
-              <div class="kv-actions">
-                ${cf.isSecret ? `<button type="button" class="btn btn-outline btn-sm" data-toggle-secret="${esc(cf.id)}">${revealedSecrets.has(cf.id) ? 'Hide' : 'Show'}</button>` : ''}
-                <button type="button" class="btn btn-outline btn-sm" data-copy="${esc(cf.value)}">${ICONS.copy}<span>Copy</span></button>
-                <button type="button" class="btn btn-danger-outline btn-sm" data-del-cf="${esc(cf.id)}">Remove</button>
-              </div>
-            </div>
-          `)
-          .join('')
-      : '<p class="hint-text" style="margin:0;">Add OTR IDs, Roll Numbers, Exam Centers, or Security Answers right here.</p>';
+    const showCountdown = app.status !== 'completed' && app.status !== 'outcome' && app.status !== 'archived';
+    const countdown = showCountdown ? getEventCountdown(dates.nextEventDate) : null;
 
     const statusOptions = Object.entries(STATUS_LABELS)
       .map(([val, lbl]) => `<option value="${val}" ${app.status === val ? 'selected' : ''}>${lbl}</option>`)
       .join('');
 
+    const accessRows = [
+      renderKvRow({ label: 'Portal URL', value: app.portalUrl, isUrl: true }),
+      access.method !== 'direct' && access.linkedAccount
+        ? renderKvRow({
+            label: access.method === 'sso' ? 'Linked Account' : 'Linked Contact',
+            value: access.linkedAccount
+          })
+        : ''
+    ].filter(Boolean).join('');
+
+    const credRows = creds.length
+      ? creds.map((c) => renderKvRow({
+          label: c.label,
+          value: c.value,
+          secretKey: c.isSecret ? c.id : null,
+          delId: c.id
+        })).join('')
+      : '<p class="hint-text" style="margin:0;">No credentials saved yet. Tap + Add to store a URN, OTR ID, Password, or any field.</p>';
+
+    const docsHtml = docs.length
+      ? docs.map((doc) => `
+          <div class="doc-item">
+            <div class="doc-item-top">
+              <span class="doc-badge-icon">${ICONS.file}</span>
+              <div>
+                <div class="doc-title">${esc(doc.label)}</div>
+                <div class="doc-meta">${esc(doc.storedName)} • ${formatBytes(doc.sizeBytes)}</div>
+              </div>
+            </div>
+            <div class="doc-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-doc-view="${esc(doc.id)}">${ICONS.eye}<span>View</span></button>
+              <button type="button" class="btn btn-outline btn-sm" data-doc-share="${esc(doc.id)}">${ICONS.share}<span>Share</span></button>
+              <button type="button" class="btn btn-outline btn-sm" data-doc-download="${esc(doc.id)}">${ICONS.download}<span>Download</span></button>
+              <button type="button" class="btn btn-outline btn-sm" data-doc-replace="${esc(doc.id)}">Replace</button>
+              <button type="button" class="btn btn-danger-outline btn-sm" data-doc-delete="${esc(doc.id)}">Remove</button>
+            </div>
+          </div>
+        `).join('')
+      : '<p class="hint-text" style="margin:0;">No documents uploaded yet. Tap + Upload to store PDFs or images inside this record\'s folder.</p>';
+
     $('detail-content').innerHTML = `
       <div class="section-card">
-        <div class="app-card-top" style="margin-bottom:4px;">
-          <h2 class="app-card-title" style="font-size:1.18rem;">${esc(app.title)}</h2>
+        <div class="detail-hero-top">
+          <h2 class="detail-hero-title">${esc(app.title)}</h2>
           <div class="badges">
             <span class="badge badge-cat">${esc(CATEGORY_LABELS[app.category] || 'Other')}</span>
             ${countdown ? `<span class="badge ${countdown.cls}">${esc(countdown.label)}</span>` : ''}
@@ -417,44 +488,45 @@
       </div>
 
       <div class="section-card">
-        <div class="section-head"><h3>${ICONS.key}<span>Login &amp; Portal Details</span></h3></div>
-        ${credRows || '<p class="hint-text" style="margin:0;">No credentials saved yet. Tap Edit to add them.</p>'}
+        <div class="section-head"><h3>${ICONS.shield}<span>Access &amp; Sign-In</span></h3></div>
+        <div class="access-banner">
+          <span class="access-method-tag">${esc(ACCESS_METHOD_LABELS[access.method] || 'Direct Credentials')}</span>
+          ${access.method !== 'direct' && access.provider ? `<span class="access-provider-pill">${esc(access.provider)}</span>` : ''}
+        </div>
+        ${accessRows}
       </div>
 
       <div class="section-card">
-        <div class="section-head"><h3>${ICONS.calendar}<span>Key Dates</span></h3></div>
-        <div class="dates-grid">
+        <div class="section-head">
+          <h3>${ICONS.key}<span>Credentials &amp; Identifiers</span></h3>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-open-qc">+ Add</button>
+        </div>
+        ${credRows}
+      </div>
+
+      <div class="section-card">
+        <div class="section-head"><h3>${ICONS.calendar}<span>Dates &amp; Milestones</span></h3></div>
+        <div class="dates-grid-2">
           <div class="date-tile">
-            <div class="kv-label">Applied</div>
-            <div class="kv-value">${esc(formatDateShort(dates.applied))}</div>
+            <div class="kv-label">Submitted</div>
+            <div class="kv-value">${esc(formatDateShort(dates.submitted))}</div>
           </div>
           <div class="date-tile">
-            <div class="kv-label">Exam / Date</div>
-            <div class="kv-value">${esc(formatDateShort(dates.exam))}</div>
-          </div>
-          <div class="date-tile">
-            <div class="kv-label">Result</div>
-            <div class="kv-value">${esc(formatDateShort(dates.result))}</div>
+            <div class="date-tile-head">
+              <div class="kv-label">${esc(dates.nextEventLabel || 'Upcoming Event')}</div>
+              ${countdown ? `<span class="badge ${countdown.cls}">${esc(countdown.label)}</span>` : ''}
+            </div>
+            <div class="kv-value">${esc(formatDateShort(dates.nextEventDate))}</div>
           </div>
         </div>
       </div>
 
       <div class="section-card">
         <div class="section-head">
-          <h3>${ICONS.sliders}<span>Custom Fields</span></h3>
-          <button type="button" class="btn btn-outline btn-sm" id="btn-open-qf">+ Add Field</button>
+          <h3>${ICONS.file}<span>Documents (${docs.length})</span></h3>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-open-upload">+ Upload</button>
         </div>
-        ${customRows}
-      </div>
-
-      <div class="section-card">
-        <div class="section-head">
-          <h3>${ICONS.file}<span>Saved Documents</span></h3>
-          <button type="button" class="btn btn-outline btn-sm" id="btn-open-ed">+ Extra Doc</button>
-        </div>
-        ${fixedHtml}
-        <div class="form-divider" style="margin-top:14px;">Extra Documents</div>
-        ${extraHtml}
+        ${docsHtml}
       </div>
 
       ${app.notes ? `
@@ -474,55 +546,101 @@
     });
   }
 
-  // --- Add / Edit Modal ---
-  function addCustomFieldRow(field = {}) {
+  // --- Add / Edit Record Modal ---
+  function syncAccessFormVisibility() {
+    const method = $('field-access-method').value;
+    const extraWrap = $('access-extra-wrap');
+    const ssoGroup = $('sso-provider-group');
+    const customGroup = $('custom-provider-group');
+    const otpGroup = $('otp-channel-group');
+    const linkedLbl = $('access-linked-label');
+
+    if (method === 'direct') {
+      extraWrap.classList.add('hidden');
+      return;
+    }
+
+    extraWrap.classList.remove('hidden');
+    if (method === 'sso') {
+      ssoGroup.classList.remove('hidden');
+      otpGroup.classList.add('hidden');
+      const isOther = $('field-access-provider').value === 'Other';
+      customGroup.classList.toggle('hidden', !isOther);
+      linkedLbl.textContent = 'Linked Account / Hint';
+    } else {
+      ssoGroup.classList.add('hidden');
+      customGroup.classList.add('hidden');
+      otpGroup.classList.remove('hidden');
+      linkedLbl.textContent = 'Registered Mobile / Email for OTP';
+    }
+  }
+
+  function addCredRow(cred = {}, focusValue = false) {
     const row = document.createElement('div');
-    row.className = 'custom-field-row';
+    row.className = 'cred-row-card';
     row.innerHTML = `
-      <div class="custom-field-inputs">
-        <input type="text" class="cf-label-input" placeholder="Field name (e.g. OTR ID)" value="${esc(field.label || '')}" />
-        <input type="text" class="cf-value-input" placeholder="Value" value="${esc(field.value || '')}" />
+      <div class="cred-row-inputs">
+        <input type="text" class="cred-label-input" placeholder="Credential name (e.g. URN)" value="${esc(cred.label || '')}" />
+        <input type="text" class="cred-value-input" placeholder="Value" value="${esc(cred.value || '')}" />
       </div>
-      <div class="custom-field-bar">
+      <div class="cred-row-bar">
         <label class="checkbox-row" style="margin:0;">
-          <input type="checkbox" class="cf-secret-input" ${field.isSecret ? 'checked' : ''} />
+          <input type="checkbox" class="cred-secret-input" ${cred.isSecret ? 'checked' : ''} />
           <span>Mask as secret</span>
         </label>
-        <button type="button" class="btn btn-danger-outline btn-sm cf-remove-btn">Remove</button>
+        <button type="button" class="btn btn-danger-outline btn-sm cred-remove-btn">Remove</button>
       </div>
     `;
-    row.querySelector('.cf-remove-btn').addEventListener('click', () => row.remove());
-    $('custom-fields-container').appendChild(row);
+    row.querySelector('.cred-remove-btn').addEventListener('click', () => row.remove());
+    $('cred-rows-container').appendChild(row);
+
+    if (focusValue) {
+      const target = cred.label ? row.querySelector('.cred-value-input') : row.querySelector('.cred-label-input');
+      target?.focus();
+    }
   }
 
   function openAppModal(app = null) {
     $('app-form').reset();
-    $('custom-fields-container').innerHTML = '';
-    $('field-password').type = 'password';
-    $('btn-toggle-form-pass').textContent = 'Show';
+    $('cred-rows-container').innerHTML = '';
 
     if (app) {
-      $('modal-title').textContent = 'Edit Application';
+      const access = app.access || { method: 'direct', provider: '', linkedAccount: '' };
+      $('modal-title').textContent = 'Edit Record';
       $('field-id').value = app.id;
       $('field-title').value = app.title || '';
       $('field-category').value = app.category || 'exam';
       $('field-status').value = app.status || 'applied';
       $('field-portal').value = app.portalUrl || '';
-      $('field-username').value = app.credentials?.username || '';
-      $('field-password').value = app.credentials?.password || '';
-      $('field-email').value = app.credentials?.registeredEmail || '';
-      $('field-phone').value = app.credentials?.registeredPhone || '';
-      $('field-date-applied').value = app.dates?.applied || '';
-      $('field-date-exam').value = app.dates?.exam || '';
-      $('field-date-result').value = app.dates?.result || '';
+
+      $('field-access-method').value = access.method || 'direct';
+      if (access.method === 'sso') {
+        if (KNOWN_SSO_PROVIDERS.includes(access.provider)) {
+          $('field-access-provider').value = access.provider;
+          $('field-access-custom-provider').value = '';
+        } else {
+          $('field-access-provider').value = 'Other';
+          $('field-access-custom-provider').value = access.provider || '';
+        }
+      } else if (access.method === 'otp') {
+        $('field-otp-channel').value = access.provider || 'Mobile OTP';
+      }
+      $('field-access-linked').value = access.linkedAccount || '';
+
+      $('field-date-submitted').value = app.dates?.submitted || '';
+      $('field-event-label').value = app.dates?.nextEventLabel || '';
+      $('field-event-date').value = app.dates?.nextEventDate || '';
       $('field-notes').value = app.notes || '';
-      (app.customFields || []).forEach((cf) => addCustomFieldRow(cf));
+
+      (app.credentials || []).forEach((c) => addCredRow(c, false));
     } else {
-      $('modal-title').textContent = 'New Application';
+      $('modal-title').textContent = 'New Record';
       $('field-id').value = '';
-      $('field-date-applied').value = new Date().toISOString().slice(0, 10);
+      $('field-access-method').value = 'direct';
+      $('field-date-submitted').value = new Date().toISOString().slice(0, 10);
     }
 
+    syncAccessFormVisibility();
     $('app-modal').classList.remove('hidden');
   }
 
@@ -536,13 +654,22 @@
     const title = $('field-title').value.trim();
     if (!title) return;
 
-    const customFields = [];
-    document.querySelectorAll('#custom-fields-container .custom-field-row').forEach((row) => {
-      const label = row.querySelector('.cf-label-input').value.trim();
-      const value = row.querySelector('.cf-value-input').value.trim();
-      const isSecret = row.querySelector('.cf-secret-input').checked;
+    const method = $('field-access-method').value;
+    let provider = '';
+    if (method === 'sso') {
+      const sel = $('field-access-provider').value;
+      provider = sel === 'Other' ? ($('field-access-custom-provider').value.trim() || 'Other') : sel;
+    } else if (method === 'otp') {
+      provider = $('field-otp-channel').value;
+    }
+
+    const credentials = [];
+    document.querySelectorAll('#cred-rows-container .cred-row-card').forEach((row) => {
+      const label = row.querySelector('.cred-label-input').value.trim();
+      const value = row.querySelector('.cred-value-input').value.trim();
+      const isSecret = row.querySelector('.cred-secret-input').checked;
       if (label || value) {
-        customFields.push({ id: uid('cf'), label: label || 'Field', value, isSecret });
+        credentials.push({ id: uid('c'), label: label || 'Credential', value, isSecret });
       }
     });
 
@@ -552,18 +679,17 @@
       category: $('field-category').value,
       status: $('field-status').value,
       portalUrl: $('field-portal').value.trim(),
-      credentials: {
-        username: $('field-username').value.trim(),
-        password: $('field-password').value,
-        registeredEmail: $('field-email').value.trim(),
-        registeredPhone: $('field-phone').value.trim()
+      access: {
+        method,
+        provider,
+        linkedAccount: method === 'direct' ? '' : $('field-access-linked').value.trim()
       },
+      credentials,
       dates: {
-        applied: $('field-date-applied').value,
-        exam: $('field-date-exam').value,
-        result: $('field-date-result').value
+        submitted: $('field-date-submitted').value,
+        nextEventLabel: $('field-event-label').value.trim(),
+        nextEventDate: $('field-event-date').value
       },
-      customFields,
       notes: $('field-notes').value.trim(),
       updatedAt: now
     };
@@ -587,7 +713,7 @@
 
       await window.VaultStorage.saveDb(db);
       closeAppModal();
-      showToast(id ? 'Application updated' : 'Application saved');
+      showToast(id ? 'Record updated' : 'Record saved');
 
       if (!$('view-detail').classList.contains('hidden')) {
         renderDetail();
@@ -599,12 +725,28 @@
     }
   }
 
-  // --- Document Attachment ---
+  // --- Generic Document Upload ---
   function triggerFilePicker(target) {
     pendingDocTarget = target;
     const input = $('doc-file-input');
     input.value = '';
     input.click();
+  }
+
+  function buildUniqueFileName(app, label, ext, ignoreDocId = null) {
+    const base = fileSlug(label);
+    const used = new Set(
+      (app.documents || [])
+        .filter((d) => d.id !== ignoreDocId)
+        .map((d) => d.storedName.toLowerCase())
+    );
+    let candidate = `${base}.${ext}`;
+    let counter = 2;
+    while (used.has(candidate.toLowerCase())) {
+      candidate = `${base}_${counter}.${ext}`;
+      counter++;
+    }
+    return candidate;
   }
 
   async function handleFilePicked(e) {
@@ -615,12 +757,7 @@
     if (!app) return;
 
     const ext = (file.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';
-    let storedName;
-    if (pendingDocTarget.slot === 'extra') {
-      storedName = `extra_${slugify(pendingDocTarget.label)}_${Date.now().toString(36).slice(-3)}.${ext}`;
-    } else {
-      storedName = `${pendingDocTarget.slot}.${ext}`;
-    }
+    const storedName = buildUniqueFileName(app, pendingDocTarget.label, ext, pendingDocTarget.replaceDocId);
 
     try {
       showToast('Saving document...');
@@ -634,12 +771,6 @@
           oldDoc = app.documents[idx];
           app.documents.splice(idx, 1);
         }
-      } else if (pendingDocTarget.slot !== 'extra') {
-        const idx = app.documents.findIndex((d) => d.slot === pendingDocTarget.slot);
-        if (idx !== -1) {
-          oldDoc = app.documents[idx];
-          app.documents.splice(idx, 1);
-        }
       }
 
       if (oldDoc && oldDoc.relativePath !== saved.relativePath) {
@@ -648,7 +779,6 @@
 
       app.documents.push({
         id: uid('doc'),
-        slot: pendingDocTarget.slot,
         label: pendingDocTarget.label,
         storedName,
         relativePath: saved.relativePath,
@@ -684,13 +814,17 @@
     $('btn-close-modal').addEventListener('click', closeAppModal);
     $('btn-cancel-modal').addEventListener('click', closeAppModal);
     $('app-form').addEventListener('submit', handleSaveApp);
-    $('btn-add-custom-row').addEventListener('click', () => addCustomFieldRow());
 
-    $('btn-toggle-form-pass').addEventListener('click', () => {
-      const inp = $('field-password');
-      const isPwd = inp.type === 'password';
-      inp.type = isPwd ? 'text' : 'password';
-      $('btn-toggle-form-pass').textContent = isPwd ? 'Hide' : 'Show';
+    $('field-access-method').addEventListener('change', syncAccessFormVisibility);
+    $('field-access-provider').addEventListener('change', syncAccessFormVisibility);
+
+    // 1-tap Credential Preset Chips inside Add/Edit Modal
+    $('cred-preset-chips').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cred-preset]');
+      if (!btn) return;
+      const preset = CRED_PRESETS[Number(btn.dataset.credPreset)];
+      if (!preset) return;
+      addCredRow({ label: preset.custom ? '' : preset.label, value: '', isSecret: preset.isSecret }, true);
     });
 
     $('search-input').addEventListener('input', (e) => {
@@ -707,14 +841,7 @@
       renderHome();
     });
 
-    $('apps-list').addEventListener('click', async (e) => {
-      const copyIdBtn = e.target.closest('[data-card-copy]');
-      if (copyIdBtn) {
-        e.stopPropagation();
-        await window.VaultStorage.copyText(copyIdBtn.dataset.cardCopy);
-        showToast('Registration ID copied');
-        return;
-      }
+    $('apps-list').addEventListener('click', (e) => {
       const card = e.target.closest('[data-open-app]');
       if (card) openDetail(card.dataset.openApp);
     });
@@ -734,7 +861,7 @@
       await window.VaultStorage.deleteApplicationFolder(app.folderSlug);
       db.applications = db.applications.filter((a) => a.id !== app.id);
       await window.VaultStorage.saveDb(db);
-      showToast('Application deleted');
+      showToast('Record deleted');
       showHome();
     });
 
@@ -759,36 +886,26 @@
         return;
       }
 
-      const delCfBtn = e.target.closest('[data-del-cf]');
-      if (delCfBtn) {
-        if (!confirm('Remove this custom field?')) return;
-        app.customFields = (app.customFields || []).filter((f) => f.id !== delCfBtn.dataset.delCf);
+      const delCredBtn = e.target.closest('[data-del-cred]');
+      if (delCredBtn) {
+        if (!confirm('Remove this credential?')) return;
+        app.credentials = (app.credentials || []).filter((c) => c.id !== delCredBtn.dataset.delCred);
         app.updatedAt = new Date().toISOString();
         await window.VaultStorage.saveDb(db);
         renderDetail();
-        showToast('Field removed');
+        showToast('Credential removed');
         return;
       }
 
-      if (e.target.closest('#btn-open-qf')) {
-        $('quick-field-form').reset();
-        $('quick-field-modal').classList.remove('hidden');
+      if (e.target.closest('#btn-open-qc')) {
+        $('quick-cred-form').reset();
+        $('quick-cred-modal').classList.remove('hidden');
         return;
       }
 
-      if (e.target.closest('#btn-open-ed')) {
-        $('extra-doc-form').reset();
-        $('extra-doc-modal').classList.remove('hidden');
-        return;
-      }
-
-      const attachBtn = e.target.closest('[data-attach-slot]');
-      if (attachBtn) {
-        triggerFilePicker({
-          appId: app.id,
-          slot: attachBtn.dataset.attachSlot,
-          label: attachBtn.dataset.attachLabel
-        });
+      if (e.target.closest('#btn-open-upload')) {
+        $('doc-upload-form').reset();
+        $('doc-upload-modal').classList.remove('hidden');
         return;
       }
 
@@ -832,7 +949,6 @@
         if (doc) {
           triggerFilePicker({
             appId: app.id,
-            slot: doc.slot,
             label: doc.label,
             replaceDocId: doc.id
           });
@@ -853,39 +969,51 @@
       }
     });
 
-    // Quick Add Custom Field Modal
-    const closeQf = () => $('quick-field-modal').classList.add('hidden');
-    $('btn-close-qf').addEventListener('click', closeQf);
-    $('btn-cancel-qf').addEventListener('click', closeQf);
-    $('quick-field-form').addEventListener('submit', async (e) => {
+    // Quick Add Credential Modal
+    const closeQc = () => $('quick-cred-modal').classList.add('hidden');
+    $('btn-close-qc').addEventListener('click', closeQc);
+    $('btn-cancel-qc').addEventListener('click', closeQc);
+    $('qc-preset-chips').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-qc-label]');
+      if (!btn) return;
+      $('qc-label').value = btn.dataset.qcLabel;
+      $('qc-secret').checked = btn.dataset.qcSecret === '1';
+      $('qc-value').focus();
+    });
+    $('quick-cred-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const app = getCurrentApp();
       if (!app) return;
-      app.customFields = app.customFields || [];
-      app.customFields.push({
-        id: uid('cf'),
-        label: $('qf-label').value.trim(),
-        value: $('qf-value').value.trim(),
-        isSecret: $('qf-secret').checked
+      app.credentials = app.credentials || [];
+      app.credentials.push({
+        id: uid('c'),
+        label: $('qc-label').value.trim(),
+        value: $('qc-value').value.trim(),
+        isSecret: $('qc-secret').checked
       });
       app.updatedAt = new Date().toISOString();
       await window.VaultStorage.saveDb(db);
-      closeQf();
+      closeQc();
       renderDetail();
-      showToast('Custom field added');
+      showToast('Credential saved');
     });
 
-    // Extra Document Modal
-    const closeEd = () => $('extra-doc-modal').classList.add('hidden');
-    $('btn-close-ed').addEventListener('click', closeEd);
-    $('btn-cancel-ed').addEventListener('click', closeEd);
-    $('extra-doc-form').addEventListener('submit', (e) => {
+    // Generic Document Upload Modal
+    const closeDu = () => $('doc-upload-modal').classList.add('hidden');
+    $('btn-close-du').addEventListener('click', closeDu);
+    $('btn-cancel-du').addEventListener('click', closeDu);
+    $('doc-preset-chips').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-doc-preset]');
+      if (!btn) return;
+      $('du-label').value = btn.dataset.docPreset;
+    });
+    $('doc-upload-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const app = getCurrentApp();
-      const label = $('ed-label').value.trim();
+      const label = $('du-label').value.trim();
       if (!app || !label) return;
-      closeEd();
-      triggerFilePicker({ appId: app.id, slot: 'extra', label });
+      closeDu();
+      triggerFilePicker({ appId: app.id, label });
     });
 
     $('doc-file-input').addEventListener('change', handleFilePicked);
@@ -916,10 +1044,11 @@
       try {
         showToast('Restoring vault...');
         const res = await window.VaultStorage.restoreBackupZip(file);
-        db = res.db;
+        db = normalizeDb(res.db);
+        await window.VaultStorage.saveDb(db);
         closeDrawer();
         showHome();
-        showToast(`Restored ${res.restoredApps} apps & ${res.restoredDocs} docs`);
+        showToast(`Restored ${res.restoredApps} records & ${res.restoredDocs} docs`);
       } catch (err) {
         showToast(`Restore failed: ${err.message}`);
       }
@@ -929,6 +1058,12 @@
     window.addEventListener('popstate', () => {
       if (!$('app-modal').classList.contains('hidden')) {
         closeAppModal();
+      } else if (!$('quick-cred-modal').classList.contains('hidden')) {
+        closeQc();
+      } else if (!$('doc-upload-modal').classList.contains('hidden')) {
+        closeDu();
+      } else if ($('side-drawer').classList.contains('open')) {
+        closeDrawer();
       } else if (!$('view-detail').classList.contains('hidden')) {
         showHome();
       }
@@ -940,6 +1075,7 @@
     if (window.VaultPin) {
       window.VaultPin.init({ onToast: showToast });
     }
+    renderPresetChips();
     bindEvents();
     try {
       const storageInfo = await window.VaultStorage.init();
@@ -948,7 +1084,8 @@
         storageInfo.mode === 'media' ? 'Offline • Android/media' :
         storageInfo.mode === 'documents' ? 'Offline • Documents' : 'Browser Preview';
 
-      db = await window.VaultStorage.loadDb();
+      const loaded = await window.VaultStorage.loadDb();
+      db = normalizeDb(loaded);
       renderHome();
     } catch (err) {
       showToast(`Startup error: ${err.message}`);
