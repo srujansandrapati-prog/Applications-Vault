@@ -52,7 +52,6 @@
     </div>
 
     <div class="drawer-body">
-      <!-- Eye-Care Display Toggle -->
       <div class="drawer-card">
         <div class="drawer-row-between">
           <div>
@@ -66,13 +65,11 @@
         </div>
       </div>
 
-      <!-- Storage Location -->
       <div class="drawer-card">
         <div class="drawer-card-title">Device Folder</div>
         <div id="drawer-storage-path" class="mono-path">Detecting storage...</div>
       </div>
 
-      <!-- Security Section -->
       <div class="drawer-section">
         <div class="drawer-section-label">Access Security</div>
         <p id="pin-status-text" class="hint-text">PIN lock is currently off.</p>
@@ -96,11 +93,10 @@
         <button id="btn-pin-remove" class="btn btn-danger-outline btn-full hidden">Disable PIN Lock</button>
       </div>
 
-      <!-- Backup Section -->
       <div class="drawer-section">
         <div class="drawer-section-label">Full ZIP Backup</div>
         <p class="hint-text">
-          Packages <code>vault_db.json</code> and every attached document into a single archive inside
+          Packages <code>vault_db.json</code> and every attached document into one ZIP inside
           <code>Documents/AppVault_Backups/</code>.
         </p>
 
@@ -127,15 +123,14 @@
   <main class="container">
     <!-- HOME VIEW -->
     <section id="view-home">
-      <!-- Summary Strip -->
       <div class="summary-strip" aria-label="Vault overview">
         <div class="summary-card">
           <div class="summary-value" id="stat-apps">0</div>
-          <div class="summary-label">Applications</div>
+          <div class="summary-label">Records</div>
         </div>
         <div class="summary-card">
           <div class="summary-value" id="stat-docs">0</div>
-          <div class="summary-label">Saved Docs</div>
+          <div class="summary-label">Documents</div>
         </div>
         <div class="summary-card">
           <div class="summary-value" id="stat-upcoming">0</div>
@@ -143,38 +138,34 @@
         </div>
       </div>
 
-      <!-- Search -->
       <div class="search-wrap">
         <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>
         <input
           id="search-input"
           type="search"
-          placeholder="Search exam, job, registration ID, custom field, or note..."
+          placeholder="Search exam, job, URN, provider, credential, or note..."
           autocomplete="off"
         />
       </div>
 
-      <!-- Filter Pills with Live Counts -->
       <div id="status-filters" class="filter-bar">
         <button class="pill active" data-status="all">All <span class="pill-count" data-count-for="all">0</span></button>
         <button class="pill" data-status="applied">Applied <span class="pill-count" data-count-for="applied">0</span></button>
-        <button class="pill" data-status="admit_card_out">Admit Card <span class="pill-count" data-count-for="admit_card_out">0</span></button>
-        <button class="pill" data-status="exam_done">Exam Done <span class="pill-count" data-count-for="exam_done">0</span></button>
-        <button class="pill" data-status="result_out">Result Out <span class="pill-count" data-count-for="result_out">0</span></button>
+        <button class="pill" data-status="upcoming">Active / Upcoming <span class="pill-count" data-count-for="upcoming">0</span></button>
+        <button class="pill" data-status="completed">Completed <span class="pill-count" data-count-for="completed">0</span></button>
+        <button class="pill" data-status="outcome">Outcome <span class="pill-count" data-count-for="outcome">0</span></button>
         <button class="pill" data-status="archived">Archived <span class="pill-count" data-count-for="archived">0</span></button>
       </div>
 
-      <!-- Cards List -->
       <div id="apps-list" class="apps-list"></div>
 
-      <!-- Empty State -->
       <div id="empty-state" class="empty-state hidden">
         <div class="empty-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
         </div>
         <h3 id="empty-title">Your vault is ready</h3>
-        <p id="empty-desc">Store your exam and job applications, login credentials, custom fields, and documents strictly offline on your device.</p>
-        <button id="btn-empty-new" class="btn btn-primary">+ Add First Application</button>
+        <p id="empty-desc">Store exams, jobs, portals, sign-in methods, custom credentials, and documents strictly offline.</p>
+        <button id="btn-empty-new" class="btn btn-primary">+ Add First Record</button>
       </div>
     </section>
 
@@ -183,7 +174,7 @@
       <div class="detail-bar">
         <button id="btn-back-home" class="btn btn-ghost">
           <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
-          <span>All Applications</span>
+          <span>All Records</span>
         </button>
         <div class="detail-bar-actions">
           <button id="btn-edit-app" class="btn btn-outline btn-sm">Edit</button>
@@ -195,14 +186,14 @@
     </section>
   </main>
 
-  <!-- Hidden file picker for strict & extra documents -->
+  <!-- Hidden file picker for documents -->
   <input id="doc-file-input" type="file" accept=".pdf,image/*,.doc,.docx" hidden />
 
-  <!-- ADD / EDIT APPLICATION MODAL -->
+  <!-- ADD / EDIT RECORD MODAL -->
   <div id="app-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h2 id="modal-title">New Application</h2>
+        <h2 id="modal-title">New Record</h2>
         <button id="btn-close-modal" class="icon-btn icon-btn-subtle" aria-label="Close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
         </button>
@@ -230,9 +221,9 @@
             <label for="field-status">Status</label>
             <select id="field-status">
               <option value="applied">Applied</option>
-              <option value="admit_card_out">Admit Card Out</option>
-              <option value="exam_done">Exam Done</option>
-              <option value="result_out">Result Out</option>
+              <option value="upcoming">Active / Upcoming</option>
+              <option value="completed">Completed</option>
+              <option value="outcome">Result / Outcome</option>
               <option value="archived">Archived</option>
             </select>
           </div>
@@ -243,115 +234,150 @@
           <input id="field-portal" type="url" placeholder="https://..." />
         </div>
 
-        <div class="form-divider">Credentials</div>
+        <!-- Access & Sign-In -->
+        <div class="form-divider">Access &amp; Authentication</div>
 
         <div class="form-group">
-          <label for="field-username">Username / Registration ID</label>
-          <input id="field-username" type="text" placeholder="Login ID or OTR number" />
+          <label for="field-access-method">Sign-In Method</label>
+          <select id="field-access-method">
+            <option value="direct">Direct Credentials (ID &amp; Password)</option>
+            <option value="sso">Third-Party / SSO (DigiLocker, Google, etc.)</option>
+            <option value="otp">OTP / Passwordless (Mobile or Email)</option>
+          </select>
         </div>
 
-        <div class="form-group">
-          <label for="field-password">Password</label>
-          <div class="input-with-btn">
-            <input id="field-password" type="password" placeholder="Portal password" />
-            <button type="button" id="btn-toggle-form-pass" class="btn btn-outline btn-sm">Show</button>
+        <div id="access-extra-wrap" class="access-extra-box hidden">
+          <div id="sso-provider-group" class="form-group">
+            <label for="field-access-provider">Sign-In Provider</label>
+            <select id="field-access-provider">
+              <option value="DigiLocker">DigiLocker</option>
+              <option value="Google">Google</option>
+              <option value="Jan Parichay / MeriPehchaan">Jan Parichay / MeriPehchaan</option>
+              <option value="LinkedIn">LinkedIn</option>
+              <option value="GitHub">GitHub</option>
+              <option value="Microsoft">Microsoft</option>
+              <option value="Other">Other</option>
+            </select>
           </div>
+
+          <div id="custom-provider-group" class="form-group hidden">
+            <label for="field-access-custom-provider">Custom Provider Name</label>
+            <input id="field-access-custom-provider" type="text" placeholder="e.g., APAAR, Parichay, Apple" />
+          </div>
+
+          <div id="otp-channel-group" class="form-group hidden">
+            <label for="field-otp-channel">OTP Channel</label>
+            <select id="field-otp-channel">
+              <option value="Mobile OTP">Mobile OTP</option>
+              <option value="Email OTP">Email OTP</option>
+              <option value="Mobile &amp; Email OTP">Mobile &amp; Email OTP</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0;">
+            <label id="access-linked-label" for="field-access-linked">Linked Account / Contact</label>
+            <input id="field-access-linked" type="text" placeholder="e.g., Mobile ending 3210 or name@gmail.com" />
+          </div>
+        </div>
+
+        <!-- Unified Credentials & Identifiers -->
+        <div class="form-divider-row">
+          <span>Credentials &amp; Identifiers</span>
+          <span class="sub-hint">Tap a chip to add</span>
+        </div>
+        <div id="cred-preset-chips" class="chip-bar"></div>
+        <div id="cred-rows-container" class="cred-rows-list"></div>
+
+        <!-- Universal Dates -->
+        <div class="form-divider">Dates &amp; Milestones</div>
+
+        <div class="form-group">
+          <label for="field-date-submitted">Submitted / Created Date</label>
+          <input id="field-date-submitted" type="date" />
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="field-email">Registered Email</label>
-            <input id="field-email" type="email" placeholder="name@gmail.com" />
+            <label for="field-event-label">Upcoming Event Label</label>
+            <input id="field-event-label" type="text" list="event-label-presets" placeholder="e.g., Exam Date, Interview" />
+            <datalist id="event-label-presets">
+              <option value="Exam Date"></option>
+              <option value="Admit Card"></option>
+              <option value="Interview"></option>
+              <option value="Document Verification"></option>
+              <option value="Result Date"></option>
+              <option value="Last Date"></option>
+              <option value="Renewal Date"></option>
+            </datalist>
           </div>
           <div class="form-group">
-            <label for="field-phone">Registered Phone</label>
-            <input id="field-phone" type="tel" placeholder="10-digit number" />
+            <label for="field-event-date">Event Date</label>
+            <input id="field-event-date" type="date" />
           </div>
         </div>
-
-        <div class="form-divider">Key Dates</div>
-
-        <div class="form-row-3">
-          <div class="form-group">
-            <label for="field-date-applied">Applied</label>
-            <input id="field-date-applied" type="date" />
-          </div>
-          <div class="form-group">
-            <label for="field-date-exam">Exam / Date</label>
-            <input id="field-date-exam" type="date" />
-          </div>
-          <div class="form-group">
-            <label for="field-date-result">Result</label>
-            <input id="field-date-result" type="date" />
-          </div>
-        </div>
-
-        <div class="form-divider-row">
-          <span>Extra Custom Fields</span>
-          <button type="button" id="btn-add-custom-row" class="btn btn-outline btn-sm">+ Add Field</button>
-        </div>
-        <div id="custom-fields-container" class="custom-fields-list"></div>
 
         <div class="form-group">
           <label for="field-notes">Notes</label>
-          <textarea id="field-notes" rows="3" placeholder="Exam center, shift timing, required IDs, fee details..."></textarea>
+          <textarea id="field-notes" rows="3" placeholder="Center details, instructions, shift, fee info..."></textarea>
         </div>
 
         <div class="modal-footer">
           <button type="button" id="btn-cancel-modal" class="btn btn-outline">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Application</button>
+          <button type="submit" class="btn btn-primary">Save Record</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- QUICK ADD EXTRA FIELD MODAL -->
-  <div id="quick-field-modal" class="modal hidden" role="dialog" aria-modal="true">
+  <!-- QUICK ADD CREDENTIAL MODAL -->
+  <div id="quick-cred-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-sheet modal-sm">
       <div class="modal-header">
-        <h2>Add Custom Field</h2>
-        <button id="btn-close-qf" class="icon-btn icon-btn-subtle" aria-label="Close">
+        <h2>Add Credential / Identifier</h2>
+        <button id="btn-close-qc" class="icon-btn icon-btn-subtle" aria-label="Close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
         </button>
       </div>
-      <form id="quick-field-form" class="modal-body">
+      <form id="quick-cred-form" class="modal-body">
+        <div id="qc-preset-chips" class="chip-bar" style="margin-bottom: 12px;"></div>
         <div class="form-group">
-          <label for="qf-label">Field Name *</label>
-          <input id="qf-label" type="text" placeholder="e.g., OTR ID, Roll No, Security Answer" required />
+          <label for="qc-label">Credential Name *</label>
+          <input id="qc-label" type="text" placeholder="e.g., URN, OTR ID, Roll No., Password" required />
         </div>
         <div class="form-group">
-          <label for="qf-value">Value *</label>
-          <input id="qf-value" type="text" placeholder="Enter value" required />
+          <label for="qc-value">Value *</label>
+          <input id="qc-value" type="text" placeholder="Enter value" required />
         </div>
         <label class="checkbox-row">
-          <input id="qf-secret" type="checkbox" />
+          <input id="qc-secret" type="checkbox" />
           <span>Mask value behind Show / Hide toggle</span>
         </label>
         <div class="modal-footer">
-          <button type="button" id="btn-cancel-qf" class="btn btn-outline">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Field</button>
+          <button type="button" id="btn-cancel-qc" class="btn btn-outline">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Credential</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- EXTRA DOCUMENT NAME MODAL -->
-  <div id="extra-doc-modal" class="modal hidden" role="dialog" aria-modal="true">
+  <!-- GENERIC UPLOAD DOCUMENT MODAL -->
+  <div id="doc-upload-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-sheet modal-sm">
       <div class="modal-header">
-        <h2>Add Extra Document</h2>
-        <button id="btn-close-ed" class="icon-btn icon-btn-subtle" aria-label="Close">
+        <h2>Upload Document</h2>
+        <button id="btn-close-du" class="icon-btn icon-btn-subtle" aria-label="Close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
         </button>
       </div>
-      <form id="extra-doc-form" class="modal-body">
+      <form id="doc-upload-form" class="modal-body">
+        <div id="doc-preset-chips" class="chip-bar" style="margin-bottom: 12px;"></div>
         <div class="form-group">
-          <label for="ed-label">Document Label *</label>
-          <input id="ed-label" type="text" placeholder="e.g., Category Certificate, Syllabus, Photo" required />
+          <label for="du-label">Document Name *</label>
+          <input id="du-label" type="text" placeholder="e.g., Application Form, Admit Card, Offer Letter" required />
         </div>
-        <p class="hint-text">Select a PDF or image from your phone. It will be stored neatly inside this application's folder.</p>
+        <p class="hint-text">Next, choose a PDF or image from your phone. AppVault saves and auto-names it cleanly inside this record's folder.</p>
         <div class="modal-footer">
-          <button type="button" id="btn-cancel-ed" class="btn btn-outline">Cancel</button>
+          <button type="button" id="btn-cancel-du" class="btn btn-outline">Cancel</button>
           <button type="submit" class="btn btn-primary">Choose File</button>
         </div>
       </form>
