@@ -1,0 +1,20 @@
+{
+  "name": "app-vault",
+  "version": "2.0.0",
+  "description": "Offline application, credentials, and document vault with eye-care UI",
+  "private": true,
+  "dependencies": {
+    "@capacitor-community/file-opener": "^8.0.1",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/cli": "^8.0.0",
+    "@capacitor/clipboard": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "@capgo/capacitor-native-biometric": "^8.0.0",
+    "jszip": "^3.10.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0"
+  }
+}

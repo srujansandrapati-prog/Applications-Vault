@@ -1,0 +1,8 @@
+{
+  "appId": "com.appvault.app",
+  "appName": "AppVault",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}
