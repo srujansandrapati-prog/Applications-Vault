@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#102447" />
+  <title>AppVault</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Top App Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <button id="btn-menu" class="icon-btn" aria-label="Open menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+        <div class="brand-lockup">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><rect x="9.5" y="11" width="5" height="4" rx="1"/><path d="M10.5 11V9.7a1.5 1.5 0 0 1 3 0V11"/></svg>
+          </span>
+          <div>
+            <h1 class="brand-title">AppVault</h1>
+            <span id="storage-badge" class="storage-badge">Offline Vault</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-lock-now" class="icon-btn hidden" aria-label="Lock AppVault" title="Lock AppVault">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        </button>
+        <button id="btn-new-app" class="btn btn-topbar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>New</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Collapsible Side Drawer -->
+  <div id="drawer-backdrop" class="backdrop hidden"></div>
+  <aside id="side-drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <h2>Vault &amp; Preferences</h2>
+        <span class="drawer-sub">100% On-Device Storage</span>
+      </div>
+      <button id="btn-close-drawer" class="icon-btn icon-btn-subtle" aria-label="Close menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Eye-Care Display Toggle -->
+      <div class="drawer-card">
+        <div class="drawer-row-between">
+          <div>
+            <div class="drawer-card-title">Warm Paper Eye-Care</div>
+            <div class="drawer-card-desc">Softens blue light for night reading</div>
+          </div>
+          <label class="switch" aria-label="Toggle Warm Paper Eye-Care mode">
+            <input type="checkbox" id="chk-warm-mode" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Storage Location -->
+      <div class="drawer-card">
+        <div class="drawer-card-title">Device Folder</div>
+        <div id="drawer-storage-path" class="mono-path">Detecting storage...</div>
+      </div>
+
+      <!-- Security Section -->
+      <div class="drawer-section">
+        <div class="drawer-section-label">Access Security</div>
+        <p id="pin-status-text" class="hint-text">PIN lock is currently off.</p>
+
+        <div id="bio-toggle-wrap" class="drawer-row-between bio-row hidden">
+          <div>
+            <div class="drawer-card-title">Fingerprint Unlock</div>
+            <div class="drawer-card-desc">Quick unlock with device biometrics</div>
+          </div>
+          <label class="switch" aria-label="Toggle Fingerprint unlock">
+            <input type="checkbox" id="chk-bio-unlock" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <button id="btn-pin-setup" class="btn btn-primary btn-full">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span>Set 4-Digit PIN</span>
+        </button>
+        <button id="btn-pin-change" class="btn btn-outline btn-full hidden">Change 4-Digit PIN</button>
+        <button id="btn-pin-remove" class="btn btn-danger-outline btn-full hidden">Disable PIN Lock</button>
+      </div>
+
+      <!-- Backup Section -->
+      <div class="drawer-section">
+        <div class="drawer-section-label">Full ZIP Backup</div>
+        <p class="hint-text">
+          Packages <code>vault_db.json</code> and every attached document into a single archive inside
+          <code>Documents/AppVault_Backups/</code>.
+        </p>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk-share-zip" checked />
+          <span>Open Share sheet after export</span>
+        </label>
+
+        <button id="btn-export-zip" class="btn btn-primary btn-full">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export Everything (.zip)</span>
+        </button>
+
+        <button id="btn-restore-zip" class="btn btn-outline btn-full">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Restore From Backup (.zip)</span>
+        </button>
+        <input id="restore-zip-input" type="file" accept=".zip,application/zip" hidden />
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="container">
+    <!-- HOME VIEW -->
+    <section id="view-home">
+      <!-- Summary Strip -->
+      <div class="summary-strip" aria-label="Vault overview">
+        <div class="summary-card">
+          <div class="summary-value" id="stat-apps">0</div>
+          <div class="summary-label">Applications</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-value" id="stat-docs">0</div>
+          <div class="summary-label">Saved Docs</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-value" id="stat-upcoming">0</div>
+          <div class="summary-label">Upcoming</div>
+        </div>
+      </div>
+
+      <!-- Search -->
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search exam, job, registration ID, custom field, or note..."
+          autocomplete="off"
+        />
+      </div>
+
+      <!-- Filter Pills with Live Counts -->
+      <div id="status-filters" class="filter-bar">
+        <button class="pill active" data-status="all">All <span class="pill-count" data-count-for="all">0</span></button>
+        <button class="pill" data-status="applied">Applied <span class="pill-count" data-count-for="applied">0</span></button>
+        <button class="pill" data-status="admit_card_out">Admit Card <span class="pill-count" data-count-for="admit_card_out">0</span></button>
+        <button class="pill" data-status="exam_done">Exam Done <span class="pill-count" data-count-for="exam_done">0</span></button>
+        <button class="pill" data-status="result_out">Result Out <span class="pill-count" data-count-for="result_out">0</span></button>
+        <button class="pill" data-status="archived">Archived <span class="pill-count" data-count-for="archived">0</span></button>
+      </div>
+
+      <!-- Cards List -->
+      <div id="apps-list" class="apps-list"></div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="empty-state hidden">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
+        </div>
+        <h3 id="empty-title">Your vault is ready</h3>
+        <p id="empty-desc">Store your exam and job applications, login credentials, custom fields, and documents strictly offline on your device.</p>
+        <button id="btn-empty-new" class="btn btn-primary">+ Add First Application</button>
+      </div>
+    </section>
+
+    <!-- DETAIL VIEW -->
+    <section id="view-detail" class="hidden">
+      <div class="detail-bar">
+        <button id="btn-back-home" class="btn btn-ghost">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          <span>All Applications</span>
+        </button>
+        <div class="detail-bar-actions">
+          <button id="btn-edit-app" class="btn btn-outline btn-sm">Edit</button>
+          <button id="btn-delete-app" class="btn btn-danger-outline btn-sm">Delete</button>
+        </div>
+      </div>
+
+      <div id="detail-content"></div>
+    </section>
+  </main>
+
+  <!-- Hidden file picker for strict & extra documents -->
+  <input id="doc-file-input" type="file" accept=".pdf,image/*,.doc,.docx" hidden />
+
+  <!-- ADD / EDIT APPLICATION MODAL -->
+  <div id="app-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="modal-title">New Application</h2>
+        <button id="btn-close-modal" class="icon-btn icon-btn-subtle" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="app-form" class="modal-body">
+        <input type="hidden" id="field-id" />
+
+        <div class="form-group">
+          <label for="field-title">Application / Account Name *</label>
+          <input id="field-title" type="text" placeholder="e.g., GATE 2027 Electrical Engineering" required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="field-category">Category</label>
+            <select id="field-category">
+              <option value="exam">Exam</option>
+              <option value="job">Job</option>
+              <option value="account">Portal / Account</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="field-status">Status</label>
+            <select id="field-status">
+              <option value="applied">Applied</option>
+              <option value="admit_card_out">Admit Card Out</option>
+              <option value="exam_done">Exam Done</option>
+              <option value="result_out">Result Out</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="field-portal">Portal URL</label>
+          <input id="field-portal" type="url" placeholder="https://..." />
+        </div>
+
+        <div class="form-divider">Credentials</div>
+
+        <div class="form-group">
+          <label for="field-username">Username / Registration ID</label>
+          <input id="field-username" type="text" placeholder="Login ID or OTR number" />
+        </div>
+
+        <div class="form-group">
+          <label for="field-password">Password</label>
+          <div class="input-with-btn">
+            <input id="field-password" type="password" placeholder="Portal password" />
+            <button type="button" id="btn-toggle-form-pass" class="btn btn-outline btn-sm">Show</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="field-email">Registered Email</label>
+            <input id="field-email" type="email" placeholder="name@gmail.com" />
+          </div>
+          <div class="form-group">
+            <label for="field-phone">Registered Phone</label>
+            <input id="field-phone" type="tel" placeholder="10-digit number" />
+          </div>
+        </div>
+
+        <div class="form-divider">Key Dates</div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="field-date-applied">Applied</label>
+            <input id="field-date-applied" type="date" />
+          </div>
+          <div class="form-group">
+            <label for="field-date-exam">Exam / Date</label>
+            <input id="field-date-exam" type="date" />
+          </div>
+          <div class="form-group">
+            <label for="field-date-result">Result</label>
+            <input id="field-date-result" type="date" />
+          </div>
+        </div>
+
+        <div class="form-divider-row">
+          <span>Extra Custom Fields</span>
+          <button type="button" id="btn-add-custom-row" class="btn btn-outline btn-sm">+ Add Field</button>
+        </div>
+        <div id="custom-fields-container" class="custom-fields-list"></div>
+
+        <div class="form-group">
+          <label for="field-notes">Notes</label>
+          <textarea id="field-notes" rows="3" placeholder="Exam center, shift timing, required IDs, fee details..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-cancel-modal" class="btn btn-outline">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Application</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- QUICK ADD EXTRA FIELD MODAL -->
+  <div id="quick-field-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet modal-sm">
+      <div class="modal-header">
+        <h2>Add Custom Field</h2>
+        <button id="btn-close-qf" class="icon-btn icon-btn-subtle" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="quick-field-form" class="modal-body">
+        <div class="form-group">
+          <label for="qf-label">Field Name *</label>
+          <input id="qf-label" type="text" placeholder="e.g., OTR ID, Roll No, Security Answer" required />
+        </div>
+        <div class="form-group">
+          <label for="qf-value">Value *</label>
+          <input id="qf-value" type="text" placeholder="Enter value" required />
+        </div>
+        <label class="checkbox-row">
+          <input id="qf-secret" type="checkbox" />
+          <span>Mask value behind Show / Hide toggle</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" id="btn-cancel-qf" class="btn btn-outline">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Field</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- EXTRA DOCUMENT NAME MODAL -->
+  <div id="extra-doc-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet modal-sm">
+      <div class="modal-header">
+        <h2>Add Extra Document</h2>
+        <button id="btn-close-ed" class="icon-btn icon-btn-subtle" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="extra-doc-form" class="modal-body">
+        <div class="form-group">
+          <label for="ed-label">Document Label *</label>
+          <input id="ed-label" type="text" placeholder="e.g., Category Certificate, Syllabus, Photo" required />
+        </div>
+        <p class="hint-text">Select a PDF or image from your phone. It will be stored neatly inside this application's folder.</p>
+        <div class="modal-footer">
+          <button type="button" id="btn-cancel-ed" class="btn btn-outline">Cancel</button>
+          <button type="submit" class="btn btn-primary">Choose File</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4-DIGIT PIN & FINGERPRINT LOCK OVERLAY -->
+  <div id="pin-overlay" class="pin-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pin-title">
+    <div class="pin-card">
+      <div class="pin-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      </div>
+      <h2 id="pin-title" class="pin-title">AppVault Locked</h2>
+      <p id="pin-subtitle" class="pin-subtitle">Enter your 4-digit PIN</p>
+
+      <div id="pin-dots" class="pin-dots" aria-hidden="true">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+
+      <div id="pin-error" class="pin-error" role="alert"></div>
+
+      <div id="pin-keypad" class="pin-keypad">
+        <button type="button" class="pin-key" data-pin-key="1">1</button>
+        <button type="button" class="pin-key" data-pin-key="2">2</button>
+        <button type="button" class="pin-key" data-pin-key="3">3</button>
+        <button type="button" class="pin-key" data-pin-key="4">4</button>
+        <button type="button" class="pin-key" data-pin-key="5">5</button>
+        <button type="button" class="pin-key" data-pin-key="6">6</button>
+        <button type="button" class="pin-key" data-pin-key="7">7</button>
+        <button type="button" class="pin-key" data-pin-key="8">8</button>
+        <button type="button" class="pin-key" data-pin-key="9">9</button>
+        <button type="button" class="pin-key pin-key-fn" data-pin-key="clear">Clear</button>
+        <button type="button" class="pin-key" data-pin-key="0">0</button>
+        <button type="button" class="pin-key pin-key-fn" data-pin-key="back" aria-label="Backspace">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6H9l-6 6 6 6h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1z"/><line x1="16" y1="10" x2="12" y2="14"/><line x1="12" y1="10" x2="16" y2="14"/></svg>
+        </button>
+      </div>
+
+      <button type="button" id="btn-pin-bio" class="btn btn-outline hidden" style="margin-top: 16px;">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a2 2 0 0 1 2 2c0 2.5-.5 4.5-1.5 6.5"/><path d="M8.5 19.5A12 12 0 0 0 10 13a2 2 0 0 1 2-2"/><path d="M6 16a15 15 0 0 0 1-5 5 5 0 0 1 10 0c0 2.5-.3 5-1 7"/><path d="M4 12a8 8 0 0 1 16 0c0 2-.2 4-.6 5.5"/></svg>
+        <span>Use Fingerprint</span>
+      </button>
+
+      <button type="button" id="btn-pin-cancel" class="btn btn-ghost hidden" style="margin-top: 10px;">
+        Cancel
+      </button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/jszip.min.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/pin.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
