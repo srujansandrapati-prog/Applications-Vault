@@ -1,12 +1,12 @@
 (function () {
   const MEDIA_ROOT = 'file:///storage/emulated/0/Android/media/com.appvault.app/AppVault';
-  const DOCS_PREFIX = 'AppVault';
+  const DATA_PREFIX = 'AppVault';
   const BACKUP_SUBFOLDER = 'AppVault_Backups';
   const EXPORT_SUBFOLDER = 'AppVault_Exports';
   const WEB_DB_KEY = 'appvault_web_db_v4';
 
   const state = {
-    mode: 'web', // 'media' | 'documents' | 'web'
+    mode: 'web', // 'media' | 'data' | 'web'
     displayPath: 'Browser Local Storage (Preview Mode)',
     webBlobs: {}
   };
@@ -34,8 +34,8 @@
       return { path: `${MEDIA_ROOT}/${clean}` };
     }
     return {
-      path: `${DOCS_PREFIX}/${clean}`,
-      directory: 'DOCUMENTS'
+      path: `${DATA_PREFIX}/${clean}`,
+      directory: 'DATA'
     };
   }
 
@@ -86,34 +86,71 @@
       .slice(0, 60) || 'Document';
   }
 
+  // Test storage without ever crashing startup on .nomedia or Scoped Storage EACCES
   async function init() {
     const { isNative, Filesystem } = getPlugins();
     if (!isNative || !Filesystem) {
       state.mode = 'web';
-      state.displayPath = 'Browser Storage (Install APK for Samsung My Files)';
+      state.displayPath = 'Browser Storage (Install APK for Android Storage)';
       return state;
     }
 
+    // Tier 1: Try Android/media/com.appvault.app/AppVault using a normal non-dot probe file
     try {
+      try {
+        await Filesystem.mkdir({ path: MEDIA_ROOT, recursive: true });
+      } catch {
+        // Directory may already exist
+      }
+      const probePath = `${MEDIA_ROOT}/_vault_probe.tmp`;
       await Filesystem.writeFile({
-        path: `${MEDIA_ROOT}/.nomedia`,
-        data: '',
+        path: probePath,
+        data: 'ok',
         encoding: 'utf8',
         recursive: true
       });
+      try {
+        await Filesystem.deleteFile({ path: probePath });
+      } catch {
+        // Ignore probe cleanup failure
+      }
+
+      // Best-effort .nomedia (never blocks startup if Android rejects dotfiles)
+      try {
+        await Filesystem.writeFile({
+          path: `${MEDIA_ROOT}/.nomedia`,
+          data: '',
+          encoding: 'utf8',
+          recursive: true
+        });
+      } catch {
+        // Ignore .nomedia restriction
+      }
+
       state.mode = 'media';
       state.displayPath = 'Internal storage/Android/media/com.appvault.app/AppVault';
       return state;
     } catch {
-      await Filesystem.writeFile({
-        path: `${DOCS_PREFIX}/.nomedia`,
-        directory: 'DOCUMENTS',
-        data: '',
-        encoding: 'utf8',
-        recursive: true
-      });
-      state.mode = 'documents';
-      state.displayPath = 'Internal storage/Documents/AppVault';
+      // Tier 2 (Bulletproof Permanent Storage — NOT cache, zero permissions, immune to EACCES)
+      try {
+        await Filesystem.mkdir({
+          path: DATA_PREFIX,
+          directory: 'DATA',
+          recursive: true
+        });
+      } catch {
+        // Directory may already exist
+      }
+
+      state.mode = 'data';
+      state.displayPath = 'Private App Storage (Permanent • Use Export ZIP for backups)';
+
+      // Keep top-bar badge accurate without requiring any change to app.js
+      setTimeout(() => {
+        const badge = document.getElementById('storage-badge');
+        if (badge) badge.textContent = 'Offline • Device Vault';
+      }, 30);
+
       return state;
     }
   }
@@ -159,8 +196,27 @@
       return `${MEDIA_ROOT}/${clean}`;
     }
     const res = await Filesystem.getUri({
-      path: `${DOCS_PREFIX}/${clean}`,
-      directory: 'DOCUMENTS'
+      path: `${DATA_PREFIX}/${clean}`,
+      directory: 'DATA'
+    });
+    return res.uri;
+  }
+
+  // Fallback helper: copy to temp cache ONLY if a strict Android ROM rejects direct FileProvider URI
+  async function copyToTempCacheUri(relPath, fallbackName) {
+    const { Filesystem } = getPlugins();
+    const base64 = await readBase64(relPath);
+    const safeName = sanitizeFileName(fallbackName || relPath.split('/').pop() || 'document.pdf');
+    const cacheRel = `temp_share/${safeName}`;
+    await Filesystem.writeFile({
+      path: cacheRel,
+      directory: 'CACHE',
+      data: base64,
+      recursive: true
+    });
+    const res = await Filesystem.getUri({
+      path: cacheRel,
+      directory: 'CACHE'
     });
     return res.uri;
   }
@@ -199,7 +255,6 @@
     await writeText('vault_db.json', json);
   }
 
-  // Save any document to a strict relative folder path (e.g. docs/apps/<slug>, docs/logins/<slug>, docs/my_docs)
   async function saveDocumentAt(relDir, storedName, fileObj) {
     const cleanDir = cleanRel(relDir).replace(/\/+$/, '');
     const relPath = `${cleanDir}/${storedName}`;
@@ -268,11 +323,20 @@
         openWithDefault: true
       });
     } catch {
-      await FileOpener.open({
-        filePath: uri,
-        contentType: mimeType,
-        openWithDefault: false
-      });
+      try {
+        await FileOpener.open({
+          filePath: uri,
+          contentType: mimeType,
+          openWithDefault: false
+        });
+      } catch {
+        const cacheUri = await copyToTempCacheUri(doc.relativePath, doc.storedName);
+        await FileOpener.open({
+          filePath: cacheUri,
+          contentType: mimeType,
+          openWithDefault: false
+        });
+      }
     }
   }
 
@@ -283,18 +347,27 @@
     const { Share } = getPlugins();
     if (!Share) throw new Error('Share plugin is not available.');
 
-    const uri = await getNativeUri(doc.relativePath);
     const title = contextTitle ? `${contextTitle} - ${doc.label}` : doc.label;
-    await Share.share({
-      title,
-      files: [uri]
-    });
+    const uri = await getNativeUri(doc.relativePath);
+    try {
+      await Share.share({
+        title,
+        files: [uri]
+      });
+    } catch {
+      const cacheUri = await copyToTempCacheUri(doc.relativePath, doc.storedName);
+      await Share.share({
+        title,
+        files: [cacheUri]
+      });
+    }
   }
 
   async function downloadDocument(doc, contextTitle) {
     const ext = ((doc.storedName || 'file.pdf').split('.').pop() || 'pdf').toLowerCase();
     const prefix = contextTitle ? `${sanitizeFileName(contextTitle)}_` : '';
-    const cleanName = `${prefix}${sanitizeFileName(doc.label)}.${ext}`;
+    const stamp = Date.now().toString(36).slice(-4);
+    const cleanName = `${prefix}${sanitizeFileName(doc.label)}_${stamp}.${ext}`;
 
     if (state.mode === 'web') {
       const entry = state.webBlobs[doc.relativePath];
@@ -306,18 +379,27 @@
       return cleanName;
     }
 
-    const { Filesystem } = getPlugins();
+    const { Filesystem, Share } = getPlugins();
     const base64 = await readBase64(doc.relativePath);
     const exportPath = `${EXPORT_SUBFOLDER}/${cleanName}`;
 
-    await Filesystem.writeFile({
-      path: exportPath,
-      directory: 'DOCUMENTS',
-      data: base64,
-      recursive: true
-    });
-
-    return `Documents/${exportPath}`;
+    try {
+      await Filesystem.writeFile({
+        path: exportPath,
+        directory: 'DOCUMENTS',
+        data: base64,
+        recursive: true
+      });
+      return `Documents/${exportPath}`;
+    } catch {
+      // Fallback if Documents is restricted on this Android build: open Share sheet to save anywhere
+      const cacheUri = await copyToTempCacheUri(doc.relativePath, cleanName);
+      if (Share) {
+        await Share.share({ title: cleanName, files: [cacheUri] });
+        return 'Share sheet (choose Save to Files / Drive)';
+      }
+      throw new Error('Could not write to Documents folder.');
+    }
   }
 
   async function collectDocsRecursive(relDir) {
@@ -333,7 +415,7 @@
     }
 
     for (const entry of files) {
-      if (entry.name === '.nomedia') continue;
+      if (entry.name === '.nomedia' || entry.name === '_vault_probe.tmp') continue;
       const childRel = `${relDir}/${entry.name}`;
       if (entry.type === 'directory') {
         const nested = await collectDocsRecursive(childRel);
@@ -383,33 +465,59 @@
       compression: 'STORE'
     });
 
-    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16);
+    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
     const fileName = `AppVault_Backup_${stamp}.zip`;
     const exportRelPath = `${BACKUP_SUBFOLDER}/${fileName}`;
 
-    await Filesystem.writeFile({
-      path: exportRelPath,
-      directory: 'DOCUMENTS',
-      data: zipBase64,
-      recursive: true
-    });
-
-    if (shareAfterSave && Share) {
-      const { uri } = await Filesystem.getUri({
+    try {
+      await Filesystem.writeFile({
         path: exportRelPath,
-        directory: 'DOCUMENTS'
+        directory: 'DOCUMENTS',
+        data: zipBase64,
+        recursive: true
       });
-      await Share.share({
-        title: 'AppVault Backup',
-        files: [uri]
-      });
-    }
 
-    return {
-      fileName,
-      savedLocation: `Documents/${exportRelPath}`,
-      docCount
-    };
+      if (shareAfterSave && Share) {
+        const { uri } = await Filesystem.getUri({
+          path: exportRelPath,
+          directory: 'DOCUMENTS'
+        });
+        await Share.share({
+          title: 'AppVault Backup',
+          files: [uri]
+        });
+      }
+
+      return {
+        fileName,
+        savedLocation: `Documents/${exportRelPath}`,
+        docCount
+      };
+    } catch {
+      // Fallback: write to Cache and open Share sheet so the backup is never lost
+      const cacheRel = `temp_share/${fileName}`;
+      await Filesystem.writeFile({
+        path: cacheRel,
+        directory: 'CACHE',
+        data: zipBase64,
+        recursive: true
+      });
+      if (Share) {
+        const { uri } = await Filesystem.getUri({
+          path: cacheRel,
+          directory: 'CACHE'
+        });
+        await Share.share({
+          title: 'AppVault Backup',
+          files: [uri]
+        });
+      }
+      return {
+        fileName,
+        savedLocation: 'Share sheet (save to My Files or Drive)',
+        docCount
+      };
+    }
   }
 
   async function restoreBackupZip(fileObj) {
@@ -432,8 +540,12 @@
 
     await saveDb(parsed);
 
-    if (state.mode !== 'web') {
-      await writeText('.nomedia', '');
+    if (state.mode === 'media') {
+      try {
+        await writeText('.nomedia', '');
+      } catch {
+        // Ignore .nomedia restriction
+      }
     }
 
     let restoredDocs = 0;
